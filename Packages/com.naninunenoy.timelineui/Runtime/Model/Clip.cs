@@ -1,6 +1,6 @@
 namespace TimelineUI.Model
 {
-    public sealed class Clip
+    public sealed class Clip : ITrackItem
     {
         public string Id { get; }
         public string Name { get; set; }
@@ -17,5 +17,16 @@ namespace TimelineUI.Model
 
         /// <summary>True if <paramref name="time"/> is in [Start, End).</summary>
         public bool Contains(TimeTick time) => time >= Start && time < End;
+
+        TimeTick ITrackItem.Time
+        {
+            get => Start;
+            set => Start = value;
+        }
+
+        TimeTick ITrackItem.Duration => Length;
+
+        public ITrackItem Clone(string newId) =>
+            new Clip(newId) { Name = Name, Start = Start, Length = Length, PayloadJson = PayloadJson };
     }
 }

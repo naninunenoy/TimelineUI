@@ -1,29 +1,32 @@
 using System;
+using System.Collections.Generic;
 using TimelineUI.Model;
 
 namespace TimelineUI.Evaluation
 {
-    /// <summary>Evaluates "time t to scene state" for a whole sequence.</summary>
+    /// <summary>
+    /// Evaluates "time t to scene state" for a whole sequence, with one <see cref="ITrackEvaluator"/> per track type.
+    /// Marker tracks are not evaluated here: markers fire during playback (see Playback.TimelinePlayer).
+    /// </summary>
     public sealed class SequenceEvaluator
     {
-        readonly IClipEvaluator clipEvaluator;
+        readonly Dictionary<Type, ITrackEvaluator> evaluators = new Dictionary<Type, ITrackEvaluator>();
 
-        public SequenceEvaluator(IClipEvaluator clipEvaluator)
+        public SequenceEvaluator Register(ITrackEvaluator evaluator)
         {
-            this.clipEvaluator = clipEvaluator ?? throw new ArgumentNullException(nameof(clipEvaluator));
+            if (evaluator == null) throw new ArgumentNullException(nameof(evaluator));
+            evaluators[evaluator.TrackType] = evaluator;
+            return this;
         }
 
-        /// <summary>Calls the clip evaluator for every clip active at <paramref name="time"/> on unmuted tracks.</summary>
+        /// <summary>Evaluates every unmuted track that has an evaluator for its type.</summary>
         public void Evaluate(Sequence sequence, TimeTick time)
         {
             if (sequence == null) throw new ArgumentNullException(nameof(sequence));
             foreach (var track in sequence.Tracks)
             {
-                if (track.Muted || !(track is ClipTrack clipTrack)) continue;
-                foreach (var clip in clipTrack.Clips)
-                {
-                    if (clip.Contains(time)) clipEvaluator.Evaluate(clipTrack, clip, time - clip.Start);
-                }
+                if (track.Muted) continue;
+                if (evaluators.TryGetValue(track.GetType(), out var evaluator)) evaluator.Evaluate(track, time);
             }
         }
     }

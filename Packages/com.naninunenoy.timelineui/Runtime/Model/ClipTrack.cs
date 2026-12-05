@@ -2,9 +2,9 @@ using System.Collections.Generic;
 
 namespace TimelineUI.Model
 {
-    public sealed class ClipTrack : Track
+    public sealed class ClipTrack : Track<Clip>
     {
-        public List<Clip> Clips { get; } = new List<Clip>();
+        public List<Clip> Clips => ItemList;
 
         public ClipTrack(string id = null) : base(id)
         {

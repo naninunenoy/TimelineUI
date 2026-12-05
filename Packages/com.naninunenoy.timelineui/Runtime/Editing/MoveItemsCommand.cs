@@ -28,32 +28,32 @@ namespace TimelineUI.Editing
 
         /// <summary>
         /// Creates a command from the current state of <paramref name="sequence"/>.
-        /// Clips on locked tracks are skipped, and the delta is clamped so no clip starts before zero.
+        /// Items on locked tracks are skipped, and the delta is clamped so no item goes before zero.
         /// Returns null if nothing would change.
         /// </summary>
         public static ICommand Create(Sequence sequence, MoveItems operation)
         {
-            var clips = new List<Clip>();
+            var items = new List<ITrackItem>();
             var seen = new HashSet<string>();
             foreach (var id in operation.Ids)
             {
                 if (!seen.Add(id)) continue;
-                if (!sequence.TryFindClip(id, out var track, out var clip) || track.Locked) continue;
-                clips.Add(clip);
+                if (!sequence.TryFindItem(id, out var track, out ITrackItem item) || track.Locked) continue;
+                items.Add(item);
             }
-            if (clips.Count == 0) return null;
+            if (items.Count == 0) return null;
 
-            var minStart = TimeTick.MaxValue;
-            foreach (var clip in clips) minStart = TimeTick.Min(minStart, clip.Start);
+            var minTime = TimeTick.MaxValue;
+            foreach (var item in items) minTime = TimeTick.Min(minTime, item.Time);
 
             var delta = operation.Delta;
-            if (minStart + delta < TimeTick.Zero) delta = TimeTick.Min(TimeTick.Zero, -minStart);
+            if (minTime + delta < TimeTick.Zero) delta = TimeTick.Min(TimeTick.Zero, -minTime);
             if (delta == TimeTick.Zero) return null;
 
-            var moves = new Move[clips.Count];
-            for (var i = 0; i < clips.Count; i++)
+            var moves = new Move[items.Count];
+            for (var i = 0; i < items.Count; i++)
             {
-                moves[i] = new Move(clips[i].Id, clips[i].Start, clips[i].Start + delta);
+                moves[i] = new Move(items[i].Id, items[i].Time, items[i].Time + delta);
             }
             return new MoveItemsCommand(moves);
         }
@@ -67,8 +67,8 @@ namespace TimelineUI.Editing
             var modified = new List<string>(moves.Length);
             foreach (var move in moves)
             {
-                if (!sequence.TryFindClip(move.Id, out _, out var clip)) continue;
-                clip.Start = forward ? move.To : move.From;
+                if (!sequence.TryFindItem(move.Id, out _, out ITrackItem item)) continue;
+                item.Time = forward ? move.To : move.From;
                 modified.Add(move.Id);
             }
             return ModelChange.Modified(modified);

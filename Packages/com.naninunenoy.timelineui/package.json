@@ -23,6 +23,7 @@
   "changelogUrl": "https://github.com/naninunenoy/TimelineUI/blob/main/Packages/com.naninunenoy.timelineui/CHANGELOG.md",
   "licensesUrl": "https://github.com/naninunenoy/TimelineUI/blob/main/Packages/com.naninunenoy.timelineui/LICENSE.md",
   "dependencies": {
-    "com.unity.modules.uielements": "1.0.0"
+    "com.unity.modules.uielements": "1.0.0",
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
   }
 }

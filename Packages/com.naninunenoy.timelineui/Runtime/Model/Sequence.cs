@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace TimelineUI.Model
@@ -7,6 +6,7 @@ namespace TimelineUI.Model
     {
         public string Id { get; }
         public TimeTick Duration { get; set; }
+        public FrameRate FrameRate { get; set; } = FrameRate.Fps60;
         public List<Track> Tracks { get; } = new List<Track>();
 
         public Sequence(string id = null)
@@ -23,21 +23,30 @@ namespace TimelineUI.Model
             return null;
         }
 
-        public bool TryFindClip(string clipId, out ClipTrack track, out Clip clip)
+        public bool TryFindItem(string itemId, out Track track, out ITrackItem item)
         {
             foreach (var t in Tracks)
             {
-                if (!(t is ClipTrack clipTrack)) continue;
-                foreach (var c in clipTrack.Clips)
-                {
-                    if (c.Id != clipId) continue;
-                    track = clipTrack;
-                    clip = c;
-                    return true;
-                }
+                var found = t.FindItem(itemId);
+                if (found == null) continue;
+                track = t;
+                item = found;
+                return true;
             }
             track = null;
-            clip = null;
+            item = null;
+            return false;
+        }
+
+        public bool TryFindItem<TItem>(string itemId, out Track track, out TItem item) where TItem : class, ITrackItem
+        {
+            if (TryFindItem(itemId, out track, out ITrackItem found) && found is TItem typed)
+            {
+                item = typed;
+                return true;
+            }
+            track = null;
+            item = null;
             return false;
         }
     }

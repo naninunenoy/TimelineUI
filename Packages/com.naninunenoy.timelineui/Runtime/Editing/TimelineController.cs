@@ -36,6 +36,11 @@ namespace TimelineUI.Editing
             Current = sequence ?? throw new ArgumentNullException(nameof(sequence));
             this.history = history ?? new CommandHistory();
             RegisterCommandFactory<MoveItems>(MoveItemsCommand.Create);
+            RegisterCommandFactory<DeleteItems>(RemoveItemsCommand.Create);
+            RegisterCommandFactory<AddClip>(AddItemsCommand.CreateClip);
+            RegisterCommandFactory<AddKey>(AddItemsCommand.CreateKey);
+            RegisterCommandFactory<AddMarker>(AddItemsCommand.CreateMarker);
+            RegisterCommandFactory<PasteItems>(AddItemsCommand.CreatePaste);
         }
 
         /// <summary>

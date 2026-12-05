@@ -1,30 +1,32 @@
-using TimelineUI.Editing;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace TimelineUI.View
 {
     /// <summary>
-    /// Turns a pointer drag on a clip into MoveItems operations. It does not move the element itself:
-    /// the element follows the model through ModelChange.
+    /// Selection by click and moving by drag for any item element. It does not move the element itself:
+    /// the view issues MoveItems and the element follows the model through ModelChange.
     /// </summary>
-    sealed class ClipDragManipulator : PointerManipulator
+    sealed class ItemDragManipulator : PointerManipulator
     {
         const float DragThreshold = 3f;
 
         readonly TimelineView view;
-        readonly ClipElement clipElement;
+        readonly TrackItemElement element;
 
         int pointerId = PointerId.invalidPointerId;
         float startX;
         bool dragging;
-        MoveItems current;
+        bool selectOnRelease;
 
-        public ClipDragManipulator(TimelineView view, ClipElement clipElement)
+        public ItemDragManipulator(TimelineView view, TrackItemElement element)
         {
             this.view = view;
-            this.clipElement = clipElement;
+            this.element = element;
             activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse });
+            activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Shift });
+            activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Control });
+            activators.Add(new ManipulatorActivationFilter { button = MouseButton.LeftMouse, modifiers = EventModifiers.Command });
         }
 
         protected override void RegisterCallbacksOnTarget()
@@ -46,12 +48,15 @@ namespace TimelineUI.View
         void OnPointerDown(PointerDownEvent evt)
         {
             if (pointerId != PointerId.invalidPointerId || !CanStartManipulation(evt)) return;
+            evt.StopPropagation();
+            view.Focus();
+            var additive = evt.shiftKey || evt.actionKey;
+            if (!view.OnItemPressed(element.ItemId, additive, out selectOnRelease)) return;
+
             pointerId = evt.pointerId;
             startX = evt.position.x;
             dragging = false;
             target.CapturePointer(pointerId);
-            view.Focus();
-            evt.StopPropagation();
         }
 
         void OnPointerMove(PointerMoveEvent evt)
@@ -62,12 +67,10 @@ namespace TimelineUI.View
             {
                 if (Mathf.Abs(dx) < DragThreshold) return;
                 dragging = true;
-                current = new MoveItems(new[] { clipElement.ClipId }, TimeTick.Zero);
-                clipElement.SetDragging(true);
-                view.OnDragBegan(this, current);
+                selectOnRelease = false;
+                view.BeginItemDrag(this, element.ItemId);
             }
-            current = new MoveItems(current.Ids, view.ViewState.Axis.PixelsToDuration(dx));
-            view.OnDragUpdated(current);
+            view.UpdateItemDrag(dx);
             evt.StopPropagation();
         }
 
@@ -75,25 +78,22 @@ namespace TimelineUI.View
         {
             if (evt.pointerId != pointerId || !CanStopManipulation(evt)) return;
             var wasDragging = dragging;
-            var operation = current;
+            var select = selectOnRelease;
             Release();
-            if (wasDragging) view.OnDragCommitted(this, operation);
+            if (wasDragging) view.CommitItemDrag(this);
+            else if (select) view.SelectOnly(element.ItemId);
             evt.StopPropagation();
         }
 
-        void OnPointerCaptureOut(PointerCaptureOutEvent evt)
-        {
-            Cancel();
-        }
+        void OnPointerCaptureOut(PointerCaptureOutEvent evt) => Cancel();
 
         /// <summary>Ends the drag and restores the state before it began.</summary>
         public void Cancel()
         {
             if (pointerId == PointerId.invalidPointerId) return;
             var wasDragging = dragging;
-            var operation = current;
             Release();
-            if (wasDragging) view.OnDragCanceled(this, operation);
+            if (wasDragging) view.CancelItemDrag(this);
         }
 
         void Release()
@@ -102,8 +102,7 @@ namespace TimelineUI.View
             // Reset before releasing: ReleasePointer sends PointerCaptureOutEvent, which must be ignored here.
             pointerId = PointerId.invalidPointerId;
             dragging = false;
-            current = null;
-            clipElement.SetDragging(false);
+            selectOnRelease = false;
             if (target.HasPointerCapture(id)) target.ReleasePointer(id);
         }
     }

@@ -29,6 +29,22 @@ Assets/Sandbox/                        # 動作確認用。パッケージには
 - パッケージ内のファイルを追加したら `.meta` もコミットする（embedded package は GUID が配布先でも使われる）。
 - 配布は git URL（`?path=Packages/com.naninunenoy.timelineui`）と `v0.1.0` 形式のタグで行う。
 
+### Runtime のフォルダと namespace
+
+| フォルダ | namespace | 内容 |
+|---|---|---|
+| `Core/` | `TimelineUI` | `TimeTick`、`FrameRate`、`TimeRange`、`TimeConversion`（tick と秒・フレーム・表示文字列の変換はここだけ） |
+| `Model/` | `TimelineUI.Model` | `Sequence`、`Track<TItem>`、`ITrackItem`（Clip / Keyframe / Marker）、`ModelChange` |
+| `Editing/` | `TimelineUI.Editing` | `EditOperation` の各型、`ICommand` の実装、`CommandHistory`、`TimelineController`、`ClipboardContent` |
+| `Evaluation/` | `TimelineUI.Evaluation` | `SequenceEvaluator` と、トラック種別ごとの `ITrackEvaluator` |
+| `Playback/` | `TimelineUI.Playback` | `TimelinePlayer`（再生ヘッドを進め、評価し、マーカーを発火する。UI ではない） |
+| `Tracks/` | `TimelineUI.Tracks` | `TrackDefinition` と `TrackRegistry`（トラック種別の登録。JSON 名・保存形式・レーン UI をまとめる） |
+| `Serialization/` | `TimelineUI.Serialization` | `SequenceSerializer`（Newtonsoft.Json。時間は tick の整数で保存） |
+| `View/` | `TimelineUI.View` | `TimelineViewState`、`TimeAxis`（時間とピクセルの変換はここだけ）、`Snapper`、`TimelineView`、`View/Lanes/` のレーン |
+
+- 新しいトラック種別は `TrackDefinition<TTrack>` を実装して `TrackRegistry` に登録する（`[TrackDefinition]` 属性と `RegisterFromAttributes()` でも可）。評価が必要なら `TrackEvaluator<TTrack>` も足す。
+- `Tests/Runtime` のテストは Unity の外でも動くように、UnityEngine のネイティブ機能に依存しないロジックを対象にする。
+
 ## ベンチマーク（参照先）
 
 UX と構造の判断に迷ったら、以下の順で参照する。
@@ -157,14 +173,14 @@ public record ModelChange(IReadOnlyList<string> AddedIds,
 - [x] クリップを1つ表示し、ドラッグで移動して **Undo/Redo できる** ところまで通す
 
 ### Phase 1: 演出ツールの中核
-- [ ] 時間ルーラー（ズームに応じた目盛り、フレーム/タイムコード表示）
-- [ ] 再生ヘッド（スクラブ、フレーム送り、再生中の自動スクロール）
-- [ ] プロパティトラックとキーフレームの追加、移動、削除
-- [ ] マーカー（イベント）トラック
-- [ ] 選択（複数選択、ラバーバンド）、コピー＆ペースト、ショートカット
-- [ ] スナップ（クリップ端、キー、再生ヘッド、マーカー）
-- [ ] ループ範囲と範囲再生
-- [ ] JSON 保存と読み込み
+- [x] 時間ルーラー（ズームに応じた目盛り、フレーム/タイムコード表示）
+- [x] 再生ヘッド（スクラブ、フレーム送り、再生中の自動スクロール）
+- [x] プロパティトラックとキーフレームの追加、移動、削除
+- [x] マーカー（イベント）トラック
+- [x] 選択（複数選択、ラバーバンド）、コピー＆ペースト、ショートカット
+- [x] スナップ（クリップ端、キー、再生ヘッド、マーカー）
+- [x] ループ範囲と範囲再生
+- [x] JSON 保存と読み込み
 
 ### Phase 2: 演出の作り込み
 - [ ] カーブエディタ（グラフ表示、タンジェント、イージングのプリセット）
