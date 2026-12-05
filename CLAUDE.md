@@ -8,6 +8,27 @@ Unity Editor 標準の Timeline は Editor 専用のため使わない（また�
 - **想定ユーザー**: 演出担当者（プランナー、アーティスト）。Unity Editor の知識は前提にしない。
 - **用途**: カットシーンやスキル演出などを、実際のゲーム画面でプレビューしながら作成する。
 
+## リポジトリ構成
+
+このリポジトリは UPM パッケージ **`com.naninunenoy.timelineui`** を開発・公開するための Unity プロジェクト。
+ライブラリ本体は embedded package として `Packages/` 以下に置く。
+
+```
+Packages/com.naninunenoy.timelineui/   # 公開するパッケージ本体（ここだけが配布物）
+  package.json                         # バージョンはここで管理（CHANGELOG.md と揃える）
+  Runtime/    TimelineUI.asmdef        # runtime コード（namespace: TimelineUI）
+  Editor/     TimelineUI.Editor.asmdef # Editor 専用コード
+  Tests/Runtime/ TimelineUI.Tests.asmdef
+  Tests/Editor/  TimelineUI.Editor.Tests.asmdef
+  Documentation~/                      # Unity にインポートされないドキュメント
+Assets/Sandbox/                        # 動作確認用。パッケージには含めない
+```
+
+- ライブラリのコードは必ず `Packages/com.naninunenoy.timelineui` 以下に書く。`Assets/` に置かない。
+- Runtime アセンブリは `UnityEditor` を参照しない。Editor 依存のコードは `Editor/` に分ける。
+- パッケージ内のファイルを追加したら `.meta` もコミットする（embedded package は GUID が配布先でも使われる）。
+- 配布は git URL（`?path=Packages/com.naninunenoy.timelineui`）と `v0.1.0` 形式のタグで行う。
+
 ## ベンチマーク（参照先）
 
 UX と構造の判断に迷ったら、以下の順で参照する。

@@ -1,0 +1,28 @@
+{
+  "name": "com.naninunenoy.timelineui",
+  "version": "0.1.0",
+  "displayName": "TimelineUI",
+  "description": "Runtime timeline / sequencer UI built with UI Toolkit, with a deterministic evaluation engine for authoring cutscenes and effects in player builds.",
+  "unity": "6000.0",
+  "keywords": [
+    "timeline",
+    "sequencer",
+    "uitoolkit",
+    "runtime"
+  ],
+  "author": {
+    "name": "naninunenoy",
+    "url": "https://github.com/naninunenoy"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/naninunenoy/TimelineUI.git"
+  },
+  "documentationUrl": "https://github.com/naninunenoy/TimelineUI#readme",
+  "changelogUrl": "https://github.com/naninunenoy/TimelineUI/blob/main/Packages/com.naninunenoy.timelineui/CHANGELOG.md",
+  "licensesUrl": "https://github.com/naninunenoy/TimelineUI/blob/main/Packages/com.naninunenoy.timelineui/LICENSE.md",
+  "dependencies": {
+    "com.unity.modules.uielements": "1.0.0"
+  }
+}

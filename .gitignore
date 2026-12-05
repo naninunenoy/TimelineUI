@@ -21,3 +21,18 @@ Desktop.ini
 /*.apk
 /*.tgz
 /*_DoNotShip
+
+# IDE / generated project files
+/*.csproj
+/*.sln
+/*.slnx
+/.vs
+/.vscode
+/.idea
+*.user
+*.pidb
+*.booproj
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
