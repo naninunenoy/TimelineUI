@@ -153,8 +153,8 @@ public record ModelChange(IReadOnlyList<string> AddedIds,
 ## 機能の優先順位
 
 ### Phase 0: 骨組み（最初に通す）
-- [ ] Model / ViewState / Evaluator / Controller の空実装をつなぐ
-- [ ] クリップを1つ表示し、ドラッグで移動して **Undo/Redo できる** ところまで通す
+- [x] Model / ViewState / Evaluator / Controller の空実装をつなぐ
+- [x] クリップを1つ表示し、ドラッグで移動して **Undo/Redo できる** ところまで通す
 
 ### Phase 1: 演出ツールの中核
 - [ ] 時間ルーラー（ズームに応じた目盛り、フレーム/タイムコード表示）

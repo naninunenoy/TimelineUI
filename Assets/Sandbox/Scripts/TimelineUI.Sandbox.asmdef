@@ -1,0 +1,16 @@
+{
+    "name": "TimelineUI.Sandbox",
+    "rootNamespace": "TimelineUI.Sandbox",
+    "references": [
+        "TimelineUI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
