@@ -15,6 +15,10 @@ namespace TimelineUI.Playback
     /// whatever was evaluated before. Put side effects that cannot be undone by seeking
     /// (creating objects, playing sounds) in <see cref="OnEnter"/> and <see cref="OnExit"/>.
     /// </para>
+    /// <para>
+    /// Before changing scene state, record it with <see cref="ClipContext.State"/>, so that a preview can put the
+    /// scene back as it was (see <see cref="StateRecorder"/>).
+    /// </para>
     /// </remarks>
     public abstract class ClipBehaviour
     {
@@ -79,7 +83,13 @@ namespace TimelineUI.Playback
         /// <summary>True during playback; false while seeking or scrubbing.</summary>
         public bool IsPlaying { get; }
 
-        public ClipContext(ClipTrack track, Clip clip, TimeTick time, object binding, bool isPlaying)
+        /// <summary>
+        /// Records state before it is changed, to put it back when the clip is removed or muted, or the evaluator is reset.
+        /// Undoing a change when the clip ends is still the job of <see cref="ClipBehaviour"/>.OnExit.
+        /// </summary>
+        public StateRecorder State { get; }
+
+        public ClipContext(ClipTrack track, Clip clip, TimeTick time, object binding, bool isPlaying, StateRecorder state = default)
         {
             Track = track;
             Time = time;
@@ -87,6 +97,7 @@ namespace TimelineUI.Playback
             LocalTime = TimeTick.Max(TimeTick.Zero, TimeTick.Min(clip.Length, time - clip.Start));
             Binding = binding;
             IsPlaying = isPlaying;
+            State = state;
         }
 
         /// <summary><see cref="LocalTime"/> / <see cref="Length"/>, in [0, 1].</summary>

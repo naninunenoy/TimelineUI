@@ -118,6 +118,7 @@ UI ──(EditOperation: 編集の意図)──▶ Controller ──(Command 実
   - シーク（`SequenceEvaluator.Evaluate`）では飛び越えたクリップに Enter/Exit を呼ばない。アクティブなクリップの集合は時刻だけで決まる。
   - 再生（`Advance`）では1ステップ内に始まって終わるクリップにも Enter → Exit を呼ぶ。
   - Exit は Enter より先に、入った順の逆で呼ぶ。クリップの削除・ミュート・Reset でも Exit が呼ばれる。
+- シーンの状態を変える前に `StateRecorder`（`ClipContext.State` / `PropertyContext.State`）で記録する。記録した値は、記録したトラック・クリップの削除・ミュート時と `SequenceEvaluator.Reset` 時に元へ戻る（プレビュー終了でシーンを元に戻すため）。クリップの終了時に戻すのは従来どおり OnExit の役目。
 
 ### 拡張性
 - トラック種別の表示、クリップの振る舞いは、**属性とリフレクションで登録** できる仕組みにする。新しい種別の追加で UI のコアを変更しなくて済むこと。

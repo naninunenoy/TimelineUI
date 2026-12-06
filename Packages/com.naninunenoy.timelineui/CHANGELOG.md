@@ -15,7 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Edit operations with undo/redo: move, delete, add clip/key/marker, copy/cut/paste.
 - Playback: `ClipBehaviour<TClip>` (OnCreate / OnEnter / Evaluate / OnExit / OnDestroy) and `ClipBehaviourRegistry`,
   a stateful `SequenceEvaluator`, `TimelinePlayer` (play, seek, loop, marker events) independent of the UI,
-  `IBindingResolver` / `BindingTable` and `IPropertyApplier`.
+  `IBindingResolver` / `BindingTable` and `IPropertyApplier` (with `PropertyContext`).
+- Playback: `StateRecorder` (`ClipContext.State`, `PropertyContext.State`) remembers scene state before it is changed
+  and puts it back when the track or clip is removed or muted, and on `SequenceEvaluator.Reset`
+  (`SequenceEvaluator.RecordState`, on by default).
 - View: time ruler, playhead scrubbing and frame stepping, auto-scroll, loop range, multi-selection,
   rubber band, keyboard shortcuts, snapping. Track types are shown through `TrackLaneFactory` / `TrackLaneRegistry`.
 

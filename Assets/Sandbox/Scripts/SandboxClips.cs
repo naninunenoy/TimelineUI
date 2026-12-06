@@ -90,17 +90,27 @@ namespace TimelineUI.Sandbox
     /// <summary>Applies property tracks to the bound object's position.</summary>
     public sealed class PositionApplier : IPropertyApplier
     {
-        public void Apply(PropertyTrack track, float value, object binding)
+        public void Apply(PropertyContext context)
         {
-            if (!(binding is GameObject target)) return;
-            var position = target.transform.localPosition;
-            switch (track.PropertyPath)
+            if (!(context.Binding is GameObject target)) return;
+            var transform = target.transform;
+            var position = transform.localPosition;
+            // Record each axis on its own, so that muting the X track puts back X only.
+            // The lambdas capture nothing, so recording on every call allocates nothing.
+            switch (context.Track.PropertyPath)
             {
-                case "position.x": position.x = value; break;
-                case "position.y": position.y = value; break;
-                default: return;
+                case "position.x":
+                    context.State.Record(transform, "localPosition.x", t => t.localPosition.x, (t, v) => t.localPosition = new Vector3(v, t.localPosition.y, t.localPosition.z));
+                    position.x = context.Value;
+                    break;
+                case "position.y":
+                    context.State.Record(transform, "localPosition.y", t => t.localPosition.y, (t, v) => t.localPosition = new Vector3(t.localPosition.x, v, t.localPosition.z));
+                    position.y = context.Value;
+                    break;
+                default:
+                    return;
             }
-            target.transform.localPosition = position;
+            transform.localPosition = position;
         }
     }
 }

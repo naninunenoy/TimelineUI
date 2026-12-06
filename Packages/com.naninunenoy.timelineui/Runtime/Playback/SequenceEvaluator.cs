@@ -18,6 +18,8 @@ namespace TimelineUI.Playback
     /// OnEnter then OnExit, so short clips are not skipped at low frame rates.</item>
     /// <item>Exits run before enters, exits in reverse order of entering, enters in track and clip order.</item>
     /// </list>
+    /// State recorded through <see cref="StateRecorder"/> is put back when the track or clip that recorded it is
+    /// removed or muted, and on <see cref="Reset"/>.
     /// Marker tracks are not handled here: markers fire during playback (see <see cref="TimelinePlayer"/>).
     /// </remarks>
     public sealed class SequenceEvaluator : IDisposable
@@ -47,7 +49,18 @@ namespace TimelineUI.Playback
         readonly HashSet<string> presentIds = new HashSet<string>();
         readonly List<string> staleIds = new List<string>();
         readonly List<ActiveClip> crossing = new List<ActiveClip>();
+        readonly StateSnapshot snapshot = new StateSnapshot();
+        readonly HashSet<string> stateOwners = new HashSet<string>();
         TimeTick lastTime;
+
+        /// <summary>
+        /// Whether state recorded through <see cref="StateRecorder"/> is kept, to be put back later. On by default.
+        /// Turn it off to keep what the timeline did after it ends (for example the last pose of a cutscene).
+        /// </summary>
+        public bool RecordState { get; set; } = true;
+
+        /// <summary>The number of recorded pieces of state that have not been put back yet.</summary>
+        public int RecordedStateCount => snapshot.Count;
 
         /// <summary>
         /// Called when a behaviour or the property applier throws. Evaluation goes on with the next one.
@@ -97,6 +110,7 @@ namespace TimelineUI.Playback
                 if (!nextIds.Contains(entry.Clip.Id)) Call(entry, time, isPlaying, CallKind.Exit);
             }
             DestroyBehavioursNotIn(presentIds);
+            ReleaseStateOfRemovedOrMuted(sequence);
             foreach (var entry in next)
             {
                 if (!activeIds.Contains(entry.Clip.Id)) Call(entry, time, isPlaying, CallKind.Enter);
@@ -115,7 +129,7 @@ namespace TimelineUI.Playback
                     if (properties == null) continue;
                     try
                     {
-                        properties.Apply(propertyTrack, propertyTrack.Sample(time), Resolve(track));
+                        properties.Apply(new PropertyContext(propertyTrack, time, propertyTrack.Sample(time), Resolve(track), isPlaying, Recorder(track.Id)));
                     }
                     catch (Exception e)
                     {
@@ -163,7 +177,10 @@ namespace TimelineUI.Playback
             Evaluate(sequence, to, true);
         }
 
-        /// <summary>Exits every active clip and destroys every behaviour. Use it when the sequence is replaced.</summary>
+        /// <summary>
+        /// Exits every active clip, destroys every behaviour and puts back all recorded state.
+        /// Use it when the sequence is replaced or a preview ends.
+        /// </summary>
         public void Reset()
         {
             for (var i = active.Count - 1; i >= 0; i--) Call(active[i], lastTime, false, CallKind.Exit);
@@ -171,6 +188,7 @@ namespace TimelineUI.Playback
             activeIds.Clear();
             presentIds.Clear();
             DestroyBehavioursNotIn(presentIds);
+            snapshot.RestoreAll(ExceptionHandler);
         }
 
         public void Dispose() => Reset();
@@ -186,7 +204,7 @@ namespace TimelineUI.Playback
         {
             var behaviour = GetBehaviour(entry.Clip);
             if (behaviour == null) return;
-            var context = new ClipContext(entry.Track, entry.Clip, time, Resolve(entry.Track), isPlaying);
+            var context = new ClipContext(entry.Track, entry.Clip, time, Resolve(entry.Track), isPlaying, Recorder(entry.Clip.Id));
             try
             {
                 switch (kind)
@@ -253,6 +271,25 @@ namespace TimelineUI.Playback
             {
                 ExceptionHandler?.Invoke(e);
             }
+        }
+
+        StateRecorder Recorder(string owner) => RecordState ? new StateRecorder(snapshot, owner) : default;
+
+        // State is owned by clips (recorded in their behaviour) and property tracks (recorded by the applier).
+        void ReleaseStateOfRemovedOrMuted(Sequence sequence)
+        {
+            if (snapshot.Count == 0) return;
+            stateOwners.Clear();
+            foreach (var track in sequence.Tracks)
+            {
+                if (track.Muted) continue;
+                if (track is PropertyTrack) stateOwners.Add(track.Id);
+                else if (track is ClipTrack clipTrack)
+                {
+                    foreach (var clip in clipTrack.Clips) stateOwners.Add(clip.Id);
+                }
+            }
+            snapshot.ReleaseOwnersNotIn(stateOwners, ExceptionHandler);
         }
 
         object Resolve(Track track) => string.IsNullOrEmpty(track.BindingId) ? null : bindings?.Resolve(track.BindingId);

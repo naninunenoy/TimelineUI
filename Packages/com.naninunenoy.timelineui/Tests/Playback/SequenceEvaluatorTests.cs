@@ -31,7 +31,7 @@ namespace TimelineUI.Tests
         sealed class Properties : IPropertyApplier
         {
             public readonly List<string> Log = new List<string>();
-            public void Apply(PropertyTrack track, float value, object binding) => Log.Add($"{track.Id}={value:0.00} on {binding}");
+            public void Apply(PropertyContext context) => Log.Add($"{context.Track.Id}={context.Value:0.00} on {context.Binding}");
         }
 
         Sequence sequence;
