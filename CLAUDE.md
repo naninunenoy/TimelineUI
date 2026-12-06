@@ -228,3 +228,4 @@ public record ModelChange(IReadOnlyList<string> AddedIds,
 - 新しいトラック種別は、登録の仕組みを通して追加する。UI コアに種別ごとの分岐を書かない。
 - 評価処理を書くときは「任意の時刻へシークして同じ結果になるか」を必ず確認する。可能ならシークの決定性をテストで担保する。
 - asmdef の境界を守る。Core に UnityEngine を持ち込まない。Playback と View を互いに参照させない。
+- static な可変状態や static event を持たない（レジストリなどはインスタンスにする）。Enter Play Mode Options でドメインリロードを切った「Reload Scene only」でも、前回の Play Mode の状態が残らないこと。
