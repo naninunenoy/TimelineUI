@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Playback: `StateRecorder` (`ClipContext.State`, `PropertyContext.State`) remembers scene state before it is changed
   and puts it back when the track or clip is removed or muted, and on `SequenceEvaluator.Reset`
   (`SequenceEvaluator.RecordState`, on by default).
+- Playback: `SceneObjects` (`MarkTemporary`, `Destroy`) for behaviours that create objects, in and outside Play Mode.
+- Playback: `ITimelineSource`, implemented by a scene component to give tools its sequence and evaluator.
+- Editor: Timeline UI preview window (Window > Timeline UI > Preview). Edits the selected `ITimelineSource` and plays
+  it outside Play Mode; ending the preview puts the scene back. Script reloads wait until the preview ends.
 - View: time ruler, playhead scrubbing and frame stepping, auto-scroll, loop range, multi-selection,
   rubber band, keyboard shortcuts, snapping. Track types are shown through `TrackLaneFactory` / `TrackLaneRegistry`.
 

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using TimelineUI.Editing;
 using TimelineUI.Model;
@@ -12,14 +13,21 @@ namespace TimelineUI.Sandbox
     /// Manual test bed. Shows how an app puts the pieces together:
     /// user-defined clips and behaviours (SandboxClips.cs), the controller (edits and undo),
     /// the player (playback) and the view (UI), connected by PlaybackViewLink.
+    /// Outside Play Mode, select it and open Window > Timeline UI > Preview to edit and preview the same timeline.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
-    public sealed class TimelineSandbox : MonoBehaviour
+    public sealed class TimelineSandbox : MonoBehaviour, ITimelineSource
     {
         const string Help =
             "Drag: move   Click/Shift/Ctrl: select   Drag empty: rubber band   Double-click lane: add   Del: delete   " +
             "Ctrl+C/X/V: copy/cut/paste at playhead   Ctrl+Z/Y: undo/redo   Space: play   ←/→: frame   " +
             "I/O/L: loop in/out/toggle   Shift+drag ruler: loop   Wheel: scroll   Shift+wheel: time   Ctrl+wheel: zoom";
+
+        [Tooltip("The object the tracks are bound to. In Play Mode a cube is created when empty.")]
+        [SerializeField] GameObject target;
+
+        // Built in code and not saved: edits last until the next script reload or Play Mode.
+        [NonSerialized] Sequence sequence;
 
         TimelineController controller;
         TimelineViewState viewState;
@@ -27,6 +35,7 @@ namespace TimelineUI.Sandbox
         TimelinePlayer player;
         PlaybackViewLink link;
         GameObject cube;
+        bool createdCube;
         Button playButton;
         Button undoButton;
         Button redoButton;
@@ -35,17 +44,12 @@ namespace TimelineUI.Sandbox
 
         void OnEnable()
         {
-            cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            cube.name = "Sandbox Cube";
+            createdCube = target == null;
+            cube = createdCube ? GameObject.CreatePrimitive(PrimitiveType.Cube) : target;
+            if (createdCube) cube.name = "Sandbox Cube";
 
-            // Behaviours for the user-defined clip types, found in this assembly.
-            var behaviours = new ClipBehaviourRegistry();
-            behaviours.RegisterFromAssemblies(new[] { typeof(TimelineSandbox).Assembly });
-            var bindings = new BindingTable();
-            bindings.Set("cube", cube);
-
-            controller = new TimelineController(CreateSequence());
-            player = new TimelinePlayer(controller, new SequenceEvaluator(behaviours, bindings, new PositionApplier()));
+            controller = new TimelineController(Sequence);
+            player = new TimelinePlayer(controller, CreateEvaluator(cube));
             player.MarkerFired += OnMarkerFired;
 
             viewState = new TimelineViewState { PixelsPerSecond = 120 };
@@ -83,13 +87,34 @@ namespace TimelineUI.Sandbox
             player.Dispose();
             view.SetModelSource(null);
             view.RemoveFromHierarchy();
-            if (cube != null) Destroy(cube);
+            if (createdCube && cube != null) Destroy(cube);
             controller = null;
         }
 
         void Update()
         {
             player?.Update(Time.deltaTime);
+        }
+
+        // ---- ITimelineSource: what the editor preview window uses ----
+
+        public Sequence Sequence => sequence ??= CreateSequence();
+
+        public SequenceEvaluator CreateEvaluator() => CreateEvaluator(target);
+
+        // A real app would save the sequence here, or mark the asset that holds it dirty.
+        public void OnSequenceChanged()
+        {
+        }
+
+        static SequenceEvaluator CreateEvaluator(GameObject boundObject)
+        {
+            // Behaviours for the user-defined clip types, found in this assembly.
+            var behaviours = new ClipBehaviourRegistry();
+            behaviours.RegisterFromAssemblies(new[] { typeof(TimelineSandbox).Assembly });
+            var bindings = new BindingTable();
+            if (boundObject != null) bindings.Set("cube", boundObject);
+            return new SequenceEvaluator(behaviours, bindings, new PositionApplier());
         }
 
         static Sequence CreateSequence()

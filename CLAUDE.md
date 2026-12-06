@@ -45,8 +45,9 @@ Assets/Sandbox/                        # 動作確認用。パッケージには
 | Core | `Core/Time/` | `TimelineUI` | `TimeTick`、`FrameRate`、`TimeRange`、`TimeConversion`（tick と秒・フレーム・表示文字列の変換はここだけ） |
 | Core | `Core/Model/` | `TimelineUI.Model` | `Sequence`、`Track<TItem>`、`TrackItem`（Clip / Keyframe / Marker の基底）、`ModelChange`、`ITimelineModelSource` |
 | Core | `Core/Editing/` | `TimelineUI.Editing` | `EditOperation` の各型、`ICommand` の実装、`CommandHistory`、`TimelineController`、`ClipboardContent` |
-| Playback | `Playback/` | `TimelineUI.Playback` | `ClipBehaviour<TClip>`、`ClipBehaviourRegistry`、`SequenceEvaluator`、`TimelinePlayer`、`IBindingResolver`、`IPropertyApplier` |
+| Playback | `Playback/` | `TimelineUI.Playback` | `ClipBehaviour<TClip>`、`ClipBehaviourRegistry`、`SequenceEvaluator`、`TimelinePlayer`、`IBindingResolver`、`IPropertyApplier`、`StateRecorder`、`SceneObjects`、`ITimelineSource` |
 | View | `View/` | `TimelineUI.View` | `TimelineViewState`、`TimeAxis`（時間とピクセルの変換はここだけ）、`Snapper`、`TimelineView`、`View/Lanes/` のレーンと `TrackLaneRegistry` |
+| Editor | `Editor/` | `TimelineUI.Editor` | `TimelinePreviewWindow`（Play Mode 外での編集とプレビュー） |
 
 - **Core は `noEngineReferences: true`**。UnityEngine を使うコードを Core に書かない。
 - **Playback と View は互いを参照しない。** 両者をつなぐのは利用側（例: `Assets/Sandbox` の `PlaybackViewLink`）。
@@ -119,6 +120,7 @@ UI ──(EditOperation: 編集の意図)──▶ Controller ──(Command 実
   - 再生（`Advance`）では1ステップ内に始まって終わるクリップにも Enter → Exit を呼ぶ。
   - Exit は Enter より先に、入った順の逆で呼ぶ。クリップの削除・ミュート・Reset でも Exit が呼ばれる。
 - シーンの状態を変える前に `StateRecorder`（`ClipContext.State` / `PropertyContext.State`）で記録する。記録した値は、記録したトラック・クリップの削除・ミュート時と `SequenceEvaluator.Reset` 時に元へ戻る（プレビュー終了でシーンを元に戻すため）。クリップの終了時に戻すのは従来どおり OnExit の役目。
+- 振る舞いは Play Mode 外（エディタのプレビュー）でも動くように書く。オブジェクトの生成・破棄は `SceneObjects.MarkTemporary` / `SceneObjects.Destroy` を使い、`Renderer.material` ではなく `MaterialPropertyBlock` を使う。
 
 ### 拡張性
 - トラック種別の表示、クリップの振る舞いは、**属性とリフレクションで登録** できる仕組みにする。新しい種別の追加で UI のコアを変更しなくて済むこと。

@@ -2,7 +2,6 @@ using System;
 using TimelineUI.Model;
 using TimelineUI.Playback;
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace TimelineUI.Sandbox
 {
@@ -31,13 +30,33 @@ namespace TimelineUI.Sandbox
 
     public sealed class TintBehaviour : ClipBehaviour<TintClip>
     {
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP
+        static readonly int ColorId = Shader.PropertyToID("_Color");         // Built-in
+
+        // A property block, not renderer.material: that would copy the material (into the scene, outside Play Mode).
+        MaterialPropertyBlock block;
         Renderer target;
+        int colorId;
         Color original;
+
+        protected override void OnCreate() => block = new MaterialPropertyBlock();
 
         protected override void OnEnter(ClipContext context)
         {
-            target = context.GetBinding<GameObject>()?.GetComponent<Renderer>();
-            if (target != null) original = target.material.color;
+            var bound = context.GetBinding<GameObject>();
+            target = bound != null ? bound.GetComponent<Renderer>() : null;
+            if (target == null) return;
+            var material = target.sharedMaterial;
+            colorId = material != null && material.HasProperty(BaseColorId) ? BaseColorId : ColorId;
+            original = material != null && material.HasProperty(colorId) ? material.GetColor(colorId) : Color.white;
+
+            // Remember the renderer's property block, so that a preview can put it back.
+            context.State.Record(target, "propertyBlock", r =>
+            {
+                var saved = new MaterialPropertyBlock();
+                r.GetPropertyBlock(saved);
+                return saved;
+            }, (r, saved) => r.SetPropertyBlock(saved.isEmpty ? null : saved));
         }
 
         // A function of time: the color depends only on where we are in the clip.
@@ -45,13 +64,20 @@ namespace TimelineUI.Sandbox
         {
             if (target == null) return;
             var amount = (float)Math.Sin(context.NormalizedTime * Math.PI);
-            target.material.color = Color.Lerp(original, Clip.Color, amount);
+            SetColor(Color.Lerp(original, Clip.Color, amount));
         }
 
         protected override void OnExit(ClipContext context)
         {
-            if (target != null) target.material.color = original;
+            if (target != null) SetColor(original);
             target = null;
+        }
+
+        void SetColor(Color color)
+        {
+            target.GetPropertyBlock(block);
+            block.SetColor(colorId, color);
+            target.SetPropertyBlock(block);
         }
     }
 
@@ -62,7 +88,8 @@ namespace TimelineUI.Sandbox
         // Creating objects cannot be undone by seeking, so it happens on enter and exit.
         protected override void OnEnter(ClipContext context)
         {
-            instance = GameObject.CreatePrimitive(Clip.Shape);
+            // Not saved with the scene when created in the editor preview.
+            instance = SceneObjects.MarkTemporary(GameObject.CreatePrimitive(Clip.Shape));
             instance.name = $"Spawned ({Clip.Name})";
         }
 
@@ -82,7 +109,7 @@ namespace TimelineUI.Sandbox
 
         void Release()
         {
-            if (instance != null) Object.Destroy(instance);
+            SceneObjects.Destroy(instance); // DestroyImmediate outside Play Mode
             instance = null;
         }
     }
