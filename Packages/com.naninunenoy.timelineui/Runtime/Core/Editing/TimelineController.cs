@@ -40,6 +40,7 @@ namespace TimelineUI.Editing
             RegisterCommandFactory<AddKey>(AddItemsCommand.CreateKey);
             RegisterCommandFactory<AddMarker>(AddItemsCommand.CreateMarker);
             RegisterCommandFactory<PasteItems>(AddItemsCommand.CreatePaste);
+            RegisterCommandFactory<SetItemField>(SetItemFieldCommand.Create);
         }
 
         /// <summary>

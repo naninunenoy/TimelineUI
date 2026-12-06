@@ -32,6 +32,7 @@ namespace TimelineUI.Sandbox
         TimelineController controller;
         TimelineViewState viewState;
         TimelineView view;
+        ItemInspector inspector;
         TimelinePlayer player;
         PlaybackViewLink link;
         GameObject cube;
@@ -56,6 +57,10 @@ namespace TimelineUI.Sandbox
             view = new TimelineView(viewState);
             view.SetModelSource(controller);
             controller.Attach(view);
+            // The inspector shares the view state (selection) and reports its edits to the same controller.
+            inspector = new ItemInspector(viewState);
+            inspector.SetModelSource(controller);
+            controller.Attach(inspector);
             link = new PlaybackViewLink(player, view);
 
             controller.HistoryChanged += RefreshButtons;
@@ -67,9 +72,16 @@ namespace TimelineUI.Sandbox
             spacer.style.flexGrow = 1;
             root.Add(spacer);
             root.Add(CreateToolbar());
-            view.style.flexGrow = 0;
-            view.style.height = 260;
-            root.Add(view);
+            var panel = new VisualElement();
+            panel.style.flexDirection = FlexDirection.Row;
+            panel.style.height = 260;
+            view.style.flexGrow = 1;
+            inspector.style.width = 260;
+            inspector.style.backgroundColor = new Color(0.2f, 0.2f, 0.2f);
+            inspector.style.color = Color.white;
+            panel.Add(view);
+            panel.Add(inspector);
+            root.Add(panel);
 
             player.Evaluate();
             RefreshButtons();
@@ -81,12 +93,15 @@ namespace TimelineUI.Sandbox
             if (controller == null) return;
             link.Dispose();
             controller.Detach(view);
+            controller.Detach(inspector);
+            inspector.SetModelSource(null);
             controller.HistoryChanged -= RefreshButtons;
             viewState.Changed -= OnViewStateChanged;
             player.MarkerFired -= OnMarkerFired;
             player.Dispose();
             view.SetModelSource(null);
             view.RemoveFromHierarchy();
+            inspector.RemoveFromHierarchy();
             if (createdCube && cube != null) Destroy(cube);
             controller = null;
         }

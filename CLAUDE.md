@@ -11,9 +11,8 @@ Unity Editor 標準の Timeline は Editor 専用のため使わない（また�
 - **用途**: カットシーンやスキル演出などを、実際のゲーム画面でプレビューしながら作成する。
 
 ### スコープ
-- 含む: タイムライン UI、編集と Undo、再生と評価、独自データ/振る舞いの拡張点。
+- 含む: タイムライン UI、独自データを編集するインスペクタ、編集と Undo、再生と評価、独自データ/振る舞いの拡張点。
 - 含まない: 永続化（JSON など）。モデルの保存と読み込みは利用側が行う。
-- 後回し: 独自データ（Clip サブクラスのフィールド）を編集するインスペクタ。
 
 ## リポジトリ構成
 
@@ -46,7 +45,7 @@ Assets/Sandbox/                        # 動作確認用。パッケージには
 | Core | `Core/Model/` | `TimelineUI.Model` | `Sequence`、`Track<TItem>`、`TrackItem`（Clip / Keyframe / Marker の基底）、`ModelChange`、`ITimelineModelSource` |
 | Core | `Core/Editing/` | `TimelineUI.Editing` | `EditOperation` の各型、`ICommand` の実装、`CommandHistory`、`TimelineController`、`ClipboardContent` |
 | Playback | `Playback/` | `TimelineUI.Playback` | `ClipBehaviour<TClip>`、`ClipBehaviourRegistry`、`SequenceEvaluator`、`TimelinePlayer`、`IBindingResolver`、`IPropertyApplier`、`StateRecorder`、`SceneObjects`、`ITimelineSource` |
-| View | `View/` | `TimelineUI.View` | `TimelineViewState`、`TimeAxis`（時間とピクセルの変換はここだけ）、`Snapper`、`TimelineView`、`View/Lanes/` のレーンと `TrackLaneRegistry` |
+| View | `View/` | `TimelineUI.View` | `TimelineViewState`、`TimeAxis`（時間とピクセルの変換はここだけ）、`Snapper`、`TimelineView`、`View/Lanes/` のレーンと `TrackLaneRegistry`、`View/Inspector/` の `ItemInspector` と `FieldEditorRegistry` |
 | Editor | `Editor/` | `TimelineUI.Editor` | `TimelinePreviewWindow`（Play Mode 外での編集とプレビュー） |
 
 - **Core は `noEngineReferences: true`**。UnityEngine を使うコードを Core に書かない。
@@ -125,6 +124,7 @@ UI ──(EditOperation: 編集の意図)──▶ Controller ──(Command 実
 ### 拡張性
 - トラック種別の表示、クリップの振る舞いは、**属性とリフレクションで登録** できる仕組みにする。新しい種別の追加で UI のコアを変更しなくて済むこと。
 - リフレクションはレジストリの中に閉じ込める。将来 Source Generator で登録コードやインスペクタを生成する余地を残すため。
+- 独自データの編集項目は `ItemField` が列挙する（public なフィールドと読み書きできるプロパティ。`[HideInItemInspector]` / `[NonSerialized]` / `[HideInInspector]` で除外）。インスペクタはそれを `SetItemField` 操作として発行し、モデルを直接書き換えない。新しい値の型の編集 UI は `FieldEditorRegistry` に `FieldEditor` を登録して追加する。
 - IL2CPP のストリッピングに注意する（`[Preserve]` か明示登録）。
 
 ### UI 実装
@@ -208,9 +208,7 @@ public record ModelChange(IReadOnlyList<string> AddedIds,
 - [x] ループ範囲と範囲再生
 - [x] 独自データ（Clip / Marker のサブクラス）と振る舞い（`ClipBehaviour`）の拡張
 - ~~JSON 保存と読み込み~~（スコープ外にした。利用側が行う）
-
-### 後回し
-- [ ] 独自データのインスペクタ（Clip サブクラスのフィールド編集 UI。Source Generator も候補）
+- [x] 独自データのインスペクタ（`ItemInspector`。Source Generator での生成は将来の候補）
 
 ### Phase 2: 演出の作り込み
 - [ ] カーブエディタ（グラフ表示、タンジェント、イージングのプリセット）

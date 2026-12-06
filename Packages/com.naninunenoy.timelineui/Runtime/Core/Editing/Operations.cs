@@ -82,6 +82,27 @@ namespace TimelineUI.Editing
     }
 
     /// <summary>
+    /// Sets a field of an item (see <see cref="Model.ItemField"/>), for example from the item inspector.
+    /// In a drag, every update sets the value again from the value before the edit began.
+    /// </summary>
+    public sealed class SetItemField : EditOperation
+    {
+        public string ItemId { get; }
+
+        /// <summary>The member name, <see cref="Model.ItemField.Name"/>.</summary>
+        public string FieldName { get; }
+
+        public object Value { get; }
+
+        public SetItemField(string itemId, string fieldName, object value)
+        {
+            ItemId = itemId ?? throw new ArgumentNullException(nameof(itemId));
+            FieldName = fieldName ?? throw new ArgumentNullException(nameof(fieldName));
+            Value = value;
+        }
+    }
+
+    /// <summary>
     /// Pastes clipboard items onto their original tracks, so that the earliest one lands at <see cref="Time"/>.
     /// </summary>
     public sealed class PasteItems : EditOperation

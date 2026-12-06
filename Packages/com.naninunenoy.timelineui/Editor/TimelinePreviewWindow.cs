@@ -33,11 +33,13 @@ namespace TimelineUI.Editor
         TimelineController controller;
         TimelineViewState viewState;
         TimelineView view;
+        ItemInspector inspector;
         TimelinePlayer player;
         bool reloadLocked;
         bool resumeAfterSave;
         double lastUpdateTime;
 
+        TwoPaneSplitView split;
         Label message;
         Label sourceLabel;
         ToolbarToggle previewToggle;
@@ -54,6 +56,7 @@ namespace TimelineUI.Editor
         {
             viewState = new TimelineViewState { PixelsPerSecond = 120 };
             view = new TimelineView(viewState);
+            inspector = new ItemInspector(viewState);
             view.PlayRequested += OnPlayRequested;
             view.PauseRequested += OnPauseRequested;
             view.PlayheadScrubbed += OnPlayheadScrubbed;
@@ -127,6 +130,8 @@ namespace TimelineUI.Editor
             controller.HistoryChanged += Refresh;
             view.SetModelSource(controller);
             controller.Attach(view);
+            inspector.SetModelSource(controller);
+            controller.Attach(inspector);
             viewState.IsPlaying = false;
             viewState.Playhead = TimeTick.Zero;
             Refresh();
@@ -139,9 +144,11 @@ namespace TimelineUI.Editor
             if (controller != null)
             {
                 controller.Detach(view);
+                controller.Detach(inspector);
                 controller.Changed -= OnModelChanged;
                 controller.HistoryChanged -= Refresh;
                 view.SetModelSource(null);
+                inspector.SetModelSource(null);
                 controller = null;
             }
             source = null;
@@ -341,8 +348,12 @@ namespace TimelineUI.Editor
             message.style.paddingTop = 8;
             root.Add(message);
 
-            view.style.flexGrow = 1;
-            root.Add(view);
+            // The timeline on the left, the inspector of the selected item on the right.
+            split = new TwoPaneSplitView(1, 260, TwoPaneSplitViewOrientation.Horizontal);
+            split.style.flexGrow = 1;
+            split.Add(view);
+            split.Add(inspector);
+            root.Add(split);
         }
 
         void Refresh()
@@ -355,7 +366,7 @@ namespace TimelineUI.Editor
                 ? "Not available in Play Mode."
                 : "Select a GameObject with a component that implements ITimelineSource.";
             message.style.display = bound ? DisplayStyle.None : DisplayStyle.Flex;
-            view.style.display = bound ? DisplayStyle.Flex : DisplayStyle.None;
+            split.style.display = bound ? DisplayStyle.Flex : DisplayStyle.None;
 
             previewToggle.SetValueWithoutNotify(IsPreviewing);
             previewToggle.SetEnabled(bound);
