@@ -5,6 +5,7 @@ using TimelineUI.Playback;
 using TimelineUI.View;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.ShortcutManagement;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -51,6 +52,17 @@ namespace TimelineUI.Editor
 
         [MenuItem("Window/Timeline UI/Preview")]
         public static void Open() => GetWindow<TimelinePreviewWindow>("Timeline UI");
+
+        // Ctrl+Z / Ctrl+Y reach the editor's own undo (of the scene) before the window's UI sees them.
+        // These shortcuts belong to this window, so they win while it has focus, wherever the focus is inside it.
+        [Shortcut("Timeline UI/Undo", typeof(TimelinePreviewWindow), KeyCode.Z, ShortcutModifiers.Action)]
+        static void UndoShortcut(ShortcutArguments args) => (args.context as TimelinePreviewWindow)?.controller?.Undo();
+
+        [Shortcut("Timeline UI/Redo", typeof(TimelinePreviewWindow), KeyCode.Y, ShortcutModifiers.Action)]
+        static void RedoShortcut(ShortcutArguments args) => (args.context as TimelinePreviewWindow)?.controller?.Redo();
+
+        [Shortcut("Timeline UI/Redo (Shift+Z)", typeof(TimelinePreviewWindow), KeyCode.Z, ShortcutModifiers.Action | ShortcutModifiers.Shift)]
+        static void RedoShiftShortcut(ShortcutArguments args) => (args.context as TimelinePreviewWindow)?.controller?.Redo();
 
         void OnEnable()
         {

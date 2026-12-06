@@ -42,6 +42,8 @@ namespace TimelineUI.View
         public event Action<EditOperation> EditUpdated;
         public event Action<EditOperation> EditCommitted;
         public event Action<EditOperation> EditCanceled;
+        public event Action UndoRequested;
+        public event Action RedoRequested;
 
         public TimelineViewState ViewState => viewState;
         public FieldEditorRegistry Editors => editors;
@@ -76,6 +78,8 @@ namespace TimelineUI.View
             RegisterCallback<PointerDownEvent>(_ => session.PointerDown(), TrickleDown.TrickleDown);
             RegisterCallback<PointerUpEvent>(_ => session.PointerUp(), TrickleDown.TrickleDown);
             RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
+            // Bubble up: a focused field handles its own keys first.
+            RegisterCallback<KeyDownEvent>(OnUndoKey);
             RegisterCallback<AttachToPanelEvent>(_ =>
             {
                 viewState.Changed += OnViewStateChanged;
@@ -103,6 +107,24 @@ namespace TimelineUI.View
             if (evt.keyCode != KeyCode.Escape || !session.IsEditing) return;
             session.Cancel();
             evt.StopPropagation();
+        }
+
+        // The same keys as the timeline, so that undo works wherever the focus is.
+        void OnUndoKey(KeyDownEvent evt)
+        {
+            if (!evt.actionKey) return;
+            if (evt.keyCode == KeyCode.Z) RequestUndoOrRedo(evt.shiftKey);
+            else if (evt.keyCode == KeyCode.Y) RequestUndoOrRedo(true);
+            else return;
+            evt.StopPropagation();
+        }
+
+        void RequestUndoOrRedo(bool redo)
+        {
+            // Finish a drag first, so that undo takes back the whole drag.
+            session.CommitPending();
+            if (redo) RedoRequested?.Invoke();
+            else UndoRequested?.Invoke();
         }
 
         void OnViewStateChanged(ViewStateAspects aspects)
