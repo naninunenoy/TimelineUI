@@ -9,18 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Clip, property (keyframe) and marker tracks, registered through `TrackDefinition` / `TrackRegistry`.
+- Three assemblies: `TimelineUI.Core` (model, editing, time; no UnityEngine), `TimelineUI.Playback` and `TimelineUI.View`.
+- Model: clip, property (keyframe) and marker tracks. Clips and markers can be subclassed to carry user data
+  (`ClipTrack.DefaultClipType`, `MarkerTrack.DefaultMarkerType`, `AddClip` / `AddMarker` with a type).
 - Edit operations with undo/redo: move, delete, add clip/key/marker, copy/cut/paste.
-- Time ruler with zoom-dependent ticks and timecode/frame/seconds display.
-- Playhead scrubbing, frame stepping, playback with auto-scroll, loop range.
-- Multi-selection, rubber band selection and keyboard shortcuts.
-- Snapping to clip edges, keys, markers, the playhead, loop edges and frames.
-- `TimelinePlayer`: playback, marker events and evaluation.
-- JSON save/load with a format version (`SequenceSerializer`).
-
-### Changed
-
-- Depends on `com.unity.nuget.newtonsoft-json`.
+- Playback: `ClipBehaviour<TClip>` (OnCreate / OnEnter / Evaluate / OnExit / OnDestroy) and `ClipBehaviourRegistry`,
+  a stateful `SequenceEvaluator`, `TimelinePlayer` (play, seek, loop, marker events) independent of the UI,
+  `IBindingResolver` / `BindingTable` and `IPropertyApplier`.
+- View: time ruler, playhead scrubbing and frame stepping, auto-scroll, loop range, multi-selection,
+  rubber band, keyboard shortcuts, snapping. Track types are shown through `TrackLaneFactory` / `TrackLaneRegistry`.
 
 ## [0.1.0] - 2026-12-05
 

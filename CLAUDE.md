@@ -2,11 +2,18 @@
 
 ## プロジェクト概要
 
-Unity の **runtime（ビルド上）で動く演出作成ツール**のタイムライン/シーケンサー UI と、その評価エンジンを作る。
+Unity の **runtime（ビルド上）で動くタイムライン/シーケンサーのライブラリ**を作る。
+タイムライン UI（コンポーネント）と、UI で作ったデータを再生する評価エンジンを提供する。
 Unity Editor 標準の Timeline は Editor 専用のため使わない（または再生部分のみ参考にする）。
 
-- **想定ユーザー**: 演出担当者（プランナー、アーティスト）。Unity Editor の知識は前提にしない。
+- **ライブラリの利用者**: ゲーム側のプログラマ。`Clip` / `Marker` を継承して独自データを定義し、`ClipBehaviour<TClip>` で振る舞いを書く（MonoBehaviour に近い拡張）。
+- **最終的なユーザー**: 演出担当者（プランナー、アーティスト）。Unity Editor の知識は前提にしない。
 - **用途**: カットシーンやスキル演出などを、実際のゲーム画面でプレビューしながら作成する。
+
+### スコープ
+- 含む: タイムライン UI、編集と Undo、再生と評価、独自データ/振る舞いの拡張点。
+- 含まない: 永続化（JSON など）。モデルの保存と読み込みは利用側が行う。
+- 後回し: 独自データ（Clip サブクラスのフィールド）を編集するインスペクタ。
 
 ## リポジトリ構成
 
@@ -16,10 +23,12 @@ Unity Editor 標準の Timeline は Editor 専用のため使わない（また�
 ```
 Packages/com.naninunenoy.timelineui/   # 公開するパッケージ本体（ここだけが配布物）
   package.json                         # バージョンはここで管理（CHANGELOG.md と揃える）
-  Runtime/    TimelineUI.asmdef        # runtime コード（namespace: TimelineUI）
-  Editor/     TimelineUI.Editor.asmdef # Editor 専用コード
-  Tests/Runtime/ TimelineUI.Tests.asmdef
-  Tests/Editor/  TimelineUI.Editor.Tests.asmdef
+  Runtime/Core/     TimelineUI.Core.asmdef      # モデル・編集・時間（UnityEngine を参照しない）
+  Runtime/Playback/ TimelineUI.Playback.asmdef  # 再生と評価（Core に依存）
+  Runtime/View/     TimelineUI.View.asmdef      # UI Toolkit の UI（Core に依存）
+  Editor/           TimelineUI.Editor.asmdef    # Editor 専用コード
+  Tests/{Core,Playback,View}/                   # asmdef ごとのテスト
+  Tests/Editor/     TimelineUI.Editor.Tests.asmdef
   Documentation~/                      # Unity にインポートされないドキュメント
 Assets/Sandbox/                        # 動作確認用。パッケージには含めない
 ```
@@ -29,21 +38,21 @@ Assets/Sandbox/                        # 動作確認用。パッケージには
 - パッケージ内のファイルを追加したら `.meta` もコミットする（embedded package は GUID が配布先でも使われる）。
 - 配布は git URL（`?path=Packages/com.naninunenoy.timelineui`）と `v0.1.0` 形式のタグで行う。
 
-### Runtime のフォルダと namespace
+### アセンブリ・フォルダと namespace
 
-| フォルダ | namespace | 内容 |
-|---|---|---|
-| `Core/` | `TimelineUI` | `TimeTick`、`FrameRate`、`TimeRange`、`TimeConversion`（tick と秒・フレーム・表示文字列の変換はここだけ） |
-| `Model/` | `TimelineUI.Model` | `Sequence`、`Track<TItem>`、`ITrackItem`（Clip / Keyframe / Marker）、`ModelChange` |
-| `Editing/` | `TimelineUI.Editing` | `EditOperation` の各型、`ICommand` の実装、`CommandHistory`、`TimelineController`、`ClipboardContent` |
-| `Evaluation/` | `TimelineUI.Evaluation` | `SequenceEvaluator` と、トラック種別ごとの `ITrackEvaluator` |
-| `Playback/` | `TimelineUI.Playback` | `TimelinePlayer`（再生ヘッドを進め、評価し、マーカーを発火する。UI ではない） |
-| `Tracks/` | `TimelineUI.Tracks` | `TrackDefinition` と `TrackRegistry`（トラック種別の登録。JSON 名・保存形式・レーン UI をまとめる） |
-| `Serialization/` | `TimelineUI.Serialization` | `SequenceSerializer`（Newtonsoft.Json。時間は tick の整数で保存） |
-| `View/` | `TimelineUI.View` | `TimelineViewState`、`TimeAxis`（時間とピクセルの変換はここだけ）、`Snapper`、`TimelineView`、`View/Lanes/` のレーン |
+| アセンブリ | フォルダ | namespace | 内容 |
+|---|---|---|---|
+| Core | `Core/Time/` | `TimelineUI` | `TimeTick`、`FrameRate`、`TimeRange`、`TimeConversion`（tick と秒・フレーム・表示文字列の変換はここだけ） |
+| Core | `Core/Model/` | `TimelineUI.Model` | `Sequence`、`Track<TItem>`、`TrackItem`（Clip / Keyframe / Marker の基底）、`ModelChange`、`ITimelineModelSource` |
+| Core | `Core/Editing/` | `TimelineUI.Editing` | `EditOperation` の各型、`ICommand` の実装、`CommandHistory`、`TimelineController`、`ClipboardContent` |
+| Playback | `Playback/` | `TimelineUI.Playback` | `ClipBehaviour<TClip>`、`ClipBehaviourRegistry`、`SequenceEvaluator`、`TimelinePlayer`、`IBindingResolver`、`IPropertyApplier` |
+| View | `View/` | `TimelineUI.View` | `TimelineViewState`、`TimeAxis`（時間とピクセルの変換はここだけ）、`Snapper`、`TimelineView`、`View/Lanes/` のレーンと `TrackLaneRegistry` |
 
-- 新しいトラック種別は `TrackDefinition<TTrack>` を実装して `TrackRegistry` に登録する（`[TrackDefinition]` 属性と `RegisterFromAttributes()` でも可）。評価が必要なら `TrackEvaluator<TTrack>` も足す。
-- `Tests/Runtime` のテストは Unity の外でも動くように、UnityEngine のネイティブ機能に依存しないロジックを対象にする。
+- **Core は `noEngineReferences: true`**。UnityEngine を使うコードを Core に書かない。
+- **Playback と View は互いを参照しない。** 両者をつなぐのは利用側（例: `Assets/Sandbox` の `PlaybackViewLink`）。
+- 1パッケージに複数の asmdef を置く。パッケージを分けるのは依存や配布の単位が変わるときだけ。
+- 新しいトラック種別の表示は `TrackLaneFactory<TTrack>` を実装して `TrackLaneRegistry` に登録する（`[TrackLaneFactory]` 属性と `RegisterFromAttributes()` でも可）。
+- Core と Playback のテストは Unity の外でも動くように、UnityEngine のネイティブ機能に依存しないロジックを対象にする。
 
 ## ベンチマーク（参照先）
 
@@ -62,7 +71,7 @@ NLE（動画編集ソフト）特有の ripple / roll / slip / slide 編集は�
 
 | 層 | 内容 | 保存 | Undo 対象 |
 |---|---|---|---|
-| **Model** | Sequence / Track / Clip / Keyframe / Marker | する（JSON） | する |
+| **Model** | Sequence / Track / Clip / Keyframe / Marker（利用側のサブクラスを含む） | 利用側が行う | する |
 | **ViewState** | ズーム、スクロール、選択、再生ヘッド、ループ範囲、スナップ設定 | しない（任意で別保存） | しない |
 | **Evaluator** | 「時刻 t → シーン状態」を適用する評価エンジン | — | — |
 
@@ -101,13 +110,19 @@ UI ──(EditOperation: 編集の意図)──▶ Controller ──(Command 実
 - パーティクルは `ParticleSystem.Simulate(t)`、アニメーションは `AnimationClip.SampleAnimation` など、時刻指定の評価に寄せる。
 - シーク不可能な副作用（SE 再生、イベント発火）はマーカーとして扱い、通常再生時のみ発火させる。スクラブ中に発火するかどうかは設定で切り替え可能にする。
 
-### シリアライズ
-- runtime では ScriptableObject アセットを作れないため、保存形式は **JSON**。
-- Editor からも同じ JSON を読めるようにしておく（将来ビルドに組み込むため）。
-- 形式にはバージョン番号を持たせ、マイグレーションを可能にする。
+### データと振る舞いの分離
+- 独自データは `Clip` / `Marker` のサブクラスに持たせる（public parameterless constructor が必要）。参照型のフィールドを持つなら `OnCloned` で複製する。
+- 振る舞いは `ClipBehaviour<TClip>` に書き、`ClipBehaviourRegistry` に登録する（`RegisterFromAssemblies` でも可）。モデルに振る舞いを持たせない。
+- 呼び出し順は OnCreate →（OnEnter → Evaluate… → OnExit）× n → OnDestroy。
+  - `Evaluate` は時刻の関数にする。生成・破棄などシークで戻せない処理は OnEnter / OnExit に置く。
+  - シーク（`SequenceEvaluator.Evaluate`）では飛び越えたクリップに Enter/Exit を呼ばない。アクティブなクリップの集合は時刻だけで決まる。
+  - 再生（`Advance`）では1ステップ内に始まって終わるクリップにも Enter → Exit を呼ぶ。
+  - Exit は Enter より先に、入った順の逆で呼ぶ。クリップの削除・ミュート・Reset でも Exit が呼ばれる。
 
 ### 拡張性
-- トラック種別とアニメーション可能なプロパティは、**属性とリフレクションで登録** できる仕組みにする。新しい種別の追加で UI のコアを変更しなくて済むこと。
+- トラック種別の表示、クリップの振る舞いは、**属性とリフレクションで登録** できる仕組みにする。新しい種別の追加で UI のコアを変更しなくて済むこと。
+- リフレクションはレジストリの中に閉じ込める。将来 Source Generator で登録コードやインスペクタを生成する余地を残すため。
+- IL2CPP のストリッピングに注意する（`[Preserve]` か明示登録）。
 
 ### UI 実装
 - **UI Toolkit** を使う。ルーラー、カーブ、波形などのカスタム描画は `generateVisualContent` / `Painter2D` を使う。
@@ -127,9 +142,17 @@ public class ClipTrack     : Track { public List<Clip> Clips; }
 public class PropertyTrack : Track { public string PropertyPath; public List<Keyframe> Keys; }
 public class MarkerTrack   : Track { public List<Marker> Markers; }
 
-public class Clip     { public string Id; public TimeTick Start, Length; public string PayloadJson; }
-public class Keyframe { public string Id; public TimeTick Time; public float Value; public Tangent In, Out; }
-public class Marker   { public string Id; public TimeTick Time; public string EventName; public string PayloadJson; }
+public abstract class TrackItem { public string Id; public TimeTick Time; }
+public class Clip     : TrackItem { public TimeTick Start, Length; }          // 利用側が継承して独自データを足す
+public class Keyframe : TrackItem { public float Value; public Tangent In, Out; }
+public class Marker   : TrackItem { public string EventName; }               // 利用側が継承して独自データを足す
+
+// ---- Playback ----
+public abstract class ClipBehaviour<TClip> where TClip : Clip {
+    protected virtual void OnCreate(); protected virtual void OnEnter(ClipContext c);
+    protected virtual void Evaluate(ClipContext c); protected virtual void OnExit(ClipContext c);
+    protected virtual void OnDestroy();
+}
 
 // ---- ViewState ----
 public class TimelineViewState {
@@ -180,7 +203,11 @@ public record ModelChange(IReadOnlyList<string> AddedIds,
 - [x] 選択（複数選択、ラバーバンド）、コピー＆ペースト、ショートカット
 - [x] スナップ（クリップ端、キー、再生ヘッド、マーカー）
 - [x] ループ範囲と範囲再生
-- [x] JSON 保存と読み込み
+- [x] 独自データ（Clip / Marker のサブクラス）と振る舞い（`ClipBehaviour`）の拡張
+- ~~JSON 保存と読み込み~~（スコープ外にした。利用側が行う）
+
+### 後回し
+- [ ] 独自データのインスペクタ（Clip サブクラスのフィールド編集 UI。Source Generator も候補）
 
 ### Phase 2: 演出の作り込み
 - [ ] カーブエディタ（グラフ表示、タンジェント、イージングのプリセット）
@@ -192,6 +219,7 @@ public record ModelChange(IReadOnlyList<string> AddedIds,
 - NLE 的な ripple / roll / slip / slide 編集
 - 動画や音声の波形編集を主目的とする機能
 - Unity Editor Timeline（`TimelineAsset`）との双方向互換
+- 永続化（JSON などの保存形式）
 
 ## 作業時の注意（Claude 向け）
 
@@ -199,3 +227,4 @@ public record ModelChange(IReadOnlyList<string> AddedIds,
 - 時間計算に float を持ち込まない。変換は変換ユーティリティを通す。
 - 新しいトラック種別は、登録の仕組みを通して追加する。UI コアに種別ごとの分岐を書かない。
 - 評価処理を書くときは「任意の時刻へシークして同じ結果になるか」を必ず確認する。可能ならシークの決定性をテストで担保する。
+- asmdef の境界を守る。Core に UnityEngine を持ち込まない。Playback と View を互いに参照させない。

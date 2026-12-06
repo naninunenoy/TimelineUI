@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using TimelineUI.Editing;
 using TimelineUI.Model;
-using TimelineUI.Tracks;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -30,7 +29,7 @@ namespace TimelineUI.View
         static readonly Color RubberBandColor = new Color(0.4f, 0.6f, 1f, 0.15f);
         static readonly Color RubberBandBorderColor = new Color(0.5f, 0.7f, 1f, 0.8f);
 
-        readonly TrackRegistry registry;
+        readonly TrackLaneRegistry registry;
         readonly Label timeLabel;
         readonly TimeRuler ruler;
         readonly VisualElement body;
@@ -60,7 +59,7 @@ namespace TimelineUI.View
         public event Action<IReadOnlyCollection<string>> SelectionChanged;
 
         public TimelineViewState ViewState { get; }
-        public TrackRegistry Registry => registry;
+        public TrackLaneRegistry Registry => registry;
         public ITimelineModelSource ModelSource => modelSource;
         public Sequence Sequence => modelSource?.Current;
         public FrameRate FrameRate => Sequence?.FrameRate ?? FrameRate.Fps60;
@@ -68,10 +67,10 @@ namespace TimelineUI.View
         /// <summary>What Ctrl+C copied. Share one instance between views to copy across them.</summary>
         public ClipboardContent Clipboard { get; set; }
 
-        public TimelineView(TimelineViewState viewState, TrackRegistry registry = null)
+        public TimelineView(TimelineViewState viewState, TrackLaneRegistry registry = null)
         {
             ViewState = viewState ?? throw new ArgumentNullException(nameof(viewState));
-            this.registry = registry ?? TrackRegistry.CreateDefault();
+            this.registry = registry ?? TrackLaneRegistry.CreateDefault();
             name = "timeline-view";
             focusable = true;
             style.flexGrow = 1;
@@ -247,16 +246,16 @@ namespace TimelineUI.View
                 foreach (var track in sequence.Tracks)
                 {
                     TrackLane lane = null;
-                    if (registry.TryGet(track.GetType(), out var definition)) lane = definition.CreateLane(this, track);
+                    if (registry.TryGet(track.GetType(), out var factory)) lane = factory.CreateLane(this, track);
                     rows.Add(lane);
                     if (lane != null) lanes[track.Id] = lane;
-                    tracks.Add(CreateRow(track, definition, lane));
+                    tracks.Add(CreateRow(track, factory, lane));
                 }
             }
             RefreshAll();
         }
 
-        VisualElement CreateRow(Track track, TrackDefinition definition, TrackLane lane)
+        VisualElement CreateRow(Track track, TrackLaneFactory factory, TrackLane lane)
         {
             var row = new VisualElement { name = "track" };
             row.style.flexDirection = FlexDirection.Row;
@@ -267,7 +266,7 @@ namespace TimelineUI.View
             var text = track.Name;
             if (track.Muted) text += "  [M]";
             if (track.Locked) text += "  [L]";
-            var header = new Label(text) { name = "track-header", tooltip = definition?.DisplayName ?? "Unsupported track type" };
+            var header = new Label(text) { name = "track-header", tooltip = factory?.DisplayName ?? "Unsupported track type" };
             header.style.width = HeaderWidth;
             header.style.flexShrink = 0;
             header.style.paddingLeft = 8;

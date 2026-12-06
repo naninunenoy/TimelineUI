@@ -4,7 +4,9 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "TimelineUI",
+        "TimelineUI.Core",
+        "TimelineUI.Playback",
+        "TimelineUI.View",
         "TimelineUI.Editor"
     ],
     "includePlatforms": [

@@ -24,9 +24,9 @@ namespace TimelineUI.View
             return track == null ? null : new AddKey(TrackId, time, track.Sample(time));
         }
 
-        protected override TrackItemElement CreateItemElement(ITrackItem item) => new KeyframeItemElement(item.Id, KeySize);
+        protected override TrackItemElement CreateItemElement(TrackItem item) => new KeyframeItemElement(item.Id, KeySize);
 
-        protected override void LayoutItemElement(TrackItemElement element, ITrackItem item, TimeAxis axis)
+        protected override void LayoutItemElement(TrackItemElement element, TrackItem item, TimeAxis axis)
         {
             element.style.left = axis.TimeToPixel(item.Time) - KeySize / 2;
             element.style.top = (TimelineView.TrackHeight - 1 - KeySize) / 2;

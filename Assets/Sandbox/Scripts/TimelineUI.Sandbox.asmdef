@@ -2,7 +2,9 @@
     "name": "TimelineUI.Sandbox",
     "rootNamespace": "TimelineUI.Sandbox",
     "references": [
-        "TimelineUI"
+        "TimelineUI.Core",
+        "TimelineUI.Playback",
+        "TimelineUI.View"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -70,10 +70,10 @@ namespace TimelineUI.View
             if (sequence == null) return;
 
             var drag = new ItemDrag { Manipulator = manipulator, Ids = ViewState.SelectedIds.ToArray() };
-            if (sequence.TryFindItem(anchorId, out _, out ITrackItem anchor)) drag.AnchorTime = anchor.Time;
+            if (sequence.TryFindItem(anchorId, out _, out TrackItem anchor)) drag.AnchorTime = anchor.Time;
             foreach (var id in drag.Ids)
             {
-                if (!sequence.TryFindItem(id, out _, out ITrackItem item)) continue;
+                if (!sequence.TryFindItem(id, out _, out TrackItem item)) continue;
                 drag.MovingPoints.Add(item.Time);
                 if (item.Duration > TimeTick.Zero) drag.MovingPoints.Add(item.Time + item.Duration);
             }

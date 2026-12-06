@@ -11,17 +11,27 @@ namespace TimelineUI.View
         {
         }
 
-        public override EditOperation CreateAddOperation(TimeTick time) =>
-            new AddClip(TrackId, time, TimeConversion.FromSeconds(1), "Clip");
+        public override EditOperation CreateAddOperation(TimeTick time)
+        {
+            var track = Track as ClipTrack;
+            return track == null ? null : new AddClip(TrackId, time, TimeConversion.FromSeconds(1), track.DefaultClipType);
+        }
 
-        protected override TrackItemElement CreateItemElement(ITrackItem item) => new ClipItemElement(item.Id);
+        protected override TrackItemElement CreateItemElement(TrackItem item) => new ClipItemElement(item.Id);
 
-        protected override void LayoutItemElement(TrackItemElement element, ITrackItem item, TimeAxis axis)
+        /// <summary>The clip type name without a "Clip" suffix, for clips without a name.</summary>
+        static string DisplayNameOf(Clip clip)
+        {
+            var name = clip.GetType().Name;
+            return name.Length > 4 && name.EndsWith("Clip") ? name.Substring(0, name.Length - 4) : name;
+        }
+
+        protected override void LayoutItemElement(TrackItemElement element, TrackItem item, TimeAxis axis)
         {
             var clip = (Clip)item;
             element.style.left = axis.TimeToPixel(clip.Start);
             element.style.width = Mathf.Max(axis.DurationToPixels(clip.Length), 4f);
-            ((ClipItemElement)element).Text = clip.Name;
+            ((ClipItemElement)element).Text = string.IsNullOrEmpty(clip.Name) ? DisplayNameOf(clip) : clip.Name;
         }
     }
 

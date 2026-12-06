@@ -96,10 +96,10 @@ namespace TimelineUI.View
         /// <summary>The operation for a double-click on empty space at <paramref name="time"/>, or null.</summary>
         public virtual EditOperation CreateAddOperation(TimeTick time) => null;
 
-        protected abstract TrackItemElement CreateItemElement(ITrackItem item);
+        protected abstract TrackItemElement CreateItemElement(TrackItem item);
 
         /// <summary>Positions <paramref name="element"/> (in lane pixels) and updates its content.</summary>
-        protected abstract void LayoutItemElement(TrackItemElement element, ITrackItem item, TimeAxis axis);
+        protected abstract void LayoutItemElement(TrackItemElement element, TrackItem item, TimeAxis axis);
 
         /// <summary>Called after each <see cref="Sync"/>, for example to repaint custom drawing.</summary>
         protected virtual void OnSynced()

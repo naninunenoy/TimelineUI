@@ -93,7 +93,7 @@ namespace TimelineUI.View
         {
             var sequence = Sequence;
             if (sequence == null) return;
-            SetSelection(ids.Where(id => sequence.TryFindItem(id, out _, out ITrackItem _)));
+            SetSelection(ids.Where(id => sequence.TryFindItem(id, out _, out TrackItem _)));
         }
     }
 }

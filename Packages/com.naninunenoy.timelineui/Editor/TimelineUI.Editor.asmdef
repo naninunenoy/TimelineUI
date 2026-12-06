@@ -2,7 +2,9 @@
     "name": "TimelineUI.Editor",
     "rootNamespace": "TimelineUI.Editor",
     "references": [
-        "TimelineUI"
+        "TimelineUI.Core",
+        "TimelineUI.Playback",
+        "TimelineUI.View"
     ],
     "includePlatforms": [
         "Editor"

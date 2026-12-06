@@ -13,11 +13,15 @@ namespace TimelineUI.View
         {
         }
 
-        public override EditOperation CreateAddOperation(TimeTick time) => new AddMarker(TrackId, time, "Event");
+        public override EditOperation CreateAddOperation(TimeTick time)
+        {
+            var track = Track as MarkerTrack;
+            return track == null ? null : new AddMarker(TrackId, time, track.DefaultMarkerType, "Event");
+        }
 
-        protected override TrackItemElement CreateItemElement(ITrackItem item) => new MarkerItemElement(item.Id, HitWidth);
+        protected override TrackItemElement CreateItemElement(TrackItem item) => new MarkerItemElement(item.Id, HitWidth);
 
-        protected override void LayoutItemElement(TrackItemElement element, ITrackItem item, TimeAxis axis)
+        protected override void LayoutItemElement(TrackItemElement element, TrackItem item, TimeAxis axis)
         {
             element.style.left = axis.TimeToPixel(item.Time) - HitWidth / 2;
             ((MarkerItemElement)element).Text = ((Marker)item).EventName;

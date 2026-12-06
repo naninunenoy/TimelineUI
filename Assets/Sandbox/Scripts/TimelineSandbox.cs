@@ -1,11 +1,7 @@
-using System;
-using System.IO;
-using System.Text;
+using System.Linq;
 using TimelineUI.Editing;
-using TimelineUI.Evaluation;
 using TimelineUI.Model;
 using TimelineUI.Playback;
-using TimelineUI.Serialization;
 using TimelineUI.View;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -13,8 +9,9 @@ using UnityEngine.UIElements;
 namespace TimelineUI.Sandbox
 {
     /// <summary>
-    /// Wires Model / ViewState / Evaluator / Controller / Player / View together for manual testing.
-    /// A cube is animated by the property track; clips and markers are shown in the status line.
+    /// Manual test bed. Shows how an app puts the pieces together:
+    /// user-defined clips and behaviours (SandboxClips.cs), the controller (edits and undo),
+    /// the player (playback) and the view (UI), connected by PlaybackViewLink.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class TimelineSandbox : MonoBehaviour
@@ -24,64 +21,39 @@ namespace TimelineUI.Sandbox
             "Ctrl+C/X/V: copy/cut/paste at playhead   Ctrl+Z/Y: undo/redo   Space: play   ←/→: frame   " +
             "I/O/L: loop in/out/toggle   Shift+drag ruler: loop   Wheel: scroll   Shift+wheel: time   Ctrl+wheel: zoom";
 
-        sealed class SceneBinder : IClipEvaluator, IPropertyApplier
-        {
-            public readonly StringBuilder ActiveClips = new StringBuilder();
-            public Transform Cube;
-
-            public void Evaluate(ClipTrack track, Clip clip, TimeTick localTime)
-            {
-                ActiveClips.Append($"{clip.Name} ({TimeConversion.ToSeconds(localTime):0.00}s) ");
-            }
-
-            public void Apply(PropertyTrack track, float value)
-            {
-                if (Cube == null || track.BindingId != "cube") return;
-                var position = Cube.localPosition;
-                switch (track.PropertyPath)
-                {
-                    case "position.x": position.x = value; break;
-                    case "position.y": position.y = value; break;
-                }
-                Cube.localPosition = position;
-            }
-        }
-
         TimelineController controller;
         TimelineViewState viewState;
         TimelineView view;
         TimelinePlayer player;
-        SceneBinder binder;
-        SequenceSerializer serializer;
+        PlaybackViewLink link;
         GameObject cube;
         Button playButton;
         Button undoButton;
         Button redoButton;
-        Toggle snapToggle;
         Label statusLabel;
         string lastMarker = "-";
-
-        string SavePath => Path.Combine(Application.persistentDataPath, "timelineui-sandbox.json");
 
         void OnEnable()
         {
             cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = "Sandbox Cube";
 
-            serializer = new SequenceSerializer();
-            controller = new TimelineController(CreateSequence());
-            viewState = new TimelineViewState { PixelsPerSecond = 120 };
-            binder = new SceneBinder { Cube = cube.transform };
-            var evaluator = new SequenceEvaluator()
-                .Register(new ClipTrackEvaluator(binder))
-                .Register(new PropertyTrackEvaluator(binder));
-            player = new TimelinePlayer(controller, viewState, evaluator);
+            // Behaviours for the user-defined clip types, found in this assembly.
+            var behaviours = new ClipBehaviourRegistry();
+            behaviours.RegisterFromAssemblies(new[] { typeof(TimelineSandbox).Assembly });
+            var bindings = new BindingTable();
+            bindings.Set("cube", cube);
 
+            controller = new TimelineController(CreateSequence());
+            player = new TimelinePlayer(controller, new SequenceEvaluator(behaviours, bindings, new PositionApplier()));
+            player.MarkerFired += OnMarkerFired;
+
+            viewState = new TimelineViewState { PixelsPerSecond = 120 };
             view = new TimelineView(viewState);
             view.SetModelSource(controller);
             controller.Attach(view);
-            player.Attach(view);
-            player.MarkerFired += OnMarkerFired;
+            link = new PlaybackViewLink(player, view);
+
             controller.HistoryChanged += RefreshButtons;
             viewState.Changed += OnViewStateChanged;
 
@@ -95,20 +67,20 @@ namespace TimelineUI.Sandbox
             view.style.height = 260;
             root.Add(view);
 
-            RefreshButtons();
             player.Evaluate();
-            RefreshStatus();
+            RefreshButtons();
             view.Focus();
         }
 
         void OnDisable()
         {
             if (controller == null) return;
+            link.Dispose();
             controller.Detach(view);
-            player.Detach(view);
-            player.MarkerFired -= OnMarkerFired;
             controller.HistoryChanged -= RefreshButtons;
             viewState.Changed -= OnViewStateChanged;
+            player.MarkerFired -= OnMarkerFired;
+            player.Dispose();
             view.SetModelSource(null);
             view.RemoveFromHierarchy();
             if (cube != null) Destroy(cube);
@@ -126,10 +98,15 @@ namespace TimelineUI.Sandbox
 
             var sequence = new Sequence { Duration = S(10), FrameRate = FrameRate.Fps30 };
 
-            var clips = new ClipTrack { Name = "Clips" };
-            clips.Clips.Add(new Clip { Name = "Intro", Start = S(0.5), Length = S(2) });
-            clips.Clips.Add(new Clip { Name = "Main", Start = S(3), Length = S(3) });
-            sequence.Tracks.Add(clips);
+            var tint = new ClipTrack { Name = "Tint", BindingId = "cube", DefaultClipType = typeof(TintClip) };
+            tint.Clips.Add(new TintClip { Name = "Red", Start = S(0.5), Length = S(2) });
+            tint.Clips.Add(new TintClip { Name = "Blue", Start = S(5), Length = S(2.5), Color = new Color(0.2f, 0.4f, 1f) });
+            sequence.Tracks.Add(tint);
+
+            var spawn = new ClipTrack { Name = "Spawn", BindingId = "cube", DefaultClipType = typeof(SpawnClip) };
+            spawn.Clips.Add(new SpawnClip { Name = "Sphere", Start = S(1.5), Length = S(2) });
+            spawn.Clips.Add(new SpawnClip { Name = "Capsule", Start = S(6), Length = S(1.5), Shape = PrimitiveType.Capsule });
+            sequence.Tracks.Add(spawn);
 
             var x = new PropertyTrack { Name = "Cube X", BindingId = "cube", PropertyPath = "position.x" };
             x.Keys.Add(new Model.Keyframe { Time = S(0), Value = -3 });
@@ -142,10 +119,10 @@ namespace TimelineUI.Sandbox
             y.Keys.Add(new Model.Keyframe { Time = S(4), Value = 1.5f });
             sequence.Tracks.Add(y);
 
-            var markers = new MarkerTrack { Name = "Events" };
-            markers.Markers.Add(new Marker { Time = S(1), EventName = "Flash" });
-            markers.Markers.Add(new Marker { Time = S(4.5), EventName = "Shake" });
-            sequence.Tracks.Add(markers);
+            var events = new MarkerTrack { Name = "Events", DefaultMarkerType = typeof(LogMarker) };
+            events.Markers.Add(new LogMarker { Time = S(1), EventName = "Flash", Message = "Flash!" });
+            events.Markers.Add(new LogMarker { Time = S(4.5), EventName = "Shake", Message = "Shake!" });
+            sequence.Tracks.Add(events);
             return sequence;
         }
 
@@ -163,17 +140,15 @@ namespace TimelineUI.Sandbox
             playButton = new Button(() => view.TogglePlay()) { text = "Play" };
             undoButton = new Button(() => controller.Undo()) { text = "Undo" };
             redoButton = new Button(() => controller.Redo()) { text = "Redo" };
-            var save = new Button(Save) { text = "Save" };
-            var load = new Button(Load) { text = "Load" };
             var loop = new Button(() => viewState.LoopEnabled = !viewState.LoopEnabled) { text = "Loop" };
-            snapToggle = new Toggle("Snap") { value = viewState.Snap.Enabled };
-            snapToggle.RegisterValueChangedCallback(e =>
+            var snap = new Toggle("Snap") { value = viewState.Snap.Enabled };
+            snap.RegisterValueChangedCallback(e =>
             {
                 viewState.Snap.Enabled = e.newValue;
                 viewState.NotifyChanged(ViewStateAspects.Snap);
             });
-            snapToggle.labelElement.style.minWidth = 0;
-            snapToggle.labelElement.style.color = Color.white;
+            snap.labelElement.style.minWidth = 0;
+            snap.labelElement.style.color = Color.white;
 
             statusLabel = new Label();
             statusLabel.style.color = Color.white;
@@ -185,41 +160,18 @@ namespace TimelineUI.Sandbox
             help.style.whiteSpace = WhiteSpace.Normal;
             help.style.width = Length.Percent(100);
 
-            foreach (var element in new VisualElement[] { playButton, undoButton, redoButton, save, load, loop, snapToggle, statusLabel, help })
+            foreach (var element in new VisualElement[] { playButton, undoButton, redoButton, loop, snap, statusLabel, help })
             {
                 bar.Add(element);
             }
             return bar;
         }
 
-        void Save()
-        {
-            File.WriteAllText(SavePath, serializer.Serialize(controller.Current));
-            Debug.Log($"[TimelineSandbox] Saved to {SavePath}");
-        }
-
-        void Load()
-        {
-            if (!File.Exists(SavePath))
-            {
-                Debug.LogWarning($"[TimelineSandbox] Nothing saved at {SavePath}");
-                return;
-            }
-            try
-            {
-                controller.Load(serializer.Deserialize(File.ReadAllText(SavePath)));
-                Debug.Log($"[TimelineSandbox] Loaded {SavePath}");
-            }
-            catch (Exception e) when (e is FormatException || e is NotSupportedException)
-            {
-                Debug.LogError($"[TimelineSandbox] Could not load: {e.Message}");
-            }
-        }
-
         void OnMarkerFired(MarkerTrack track, Marker marker)
         {
             lastMarker = marker.EventName;
-            Debug.Log($"[TimelineSandbox] Marker {marker.EventName} at {TimeConversion.ToSeconds(marker.Time):0.00}s");
+            if (marker is LogMarker log) Debug.Log($"[TimelineSandbox] {log.Message} ({TimeConversion.ToSeconds(marker.Time):0.00}s)");
+            RefreshStatus();
         }
 
         void OnViewStateChanged(ViewStateAspects aspects)
@@ -237,11 +189,13 @@ namespace TimelineUI.Sandbox
 
         void RefreshStatus()
         {
-            binder.ActiveClips.Clear();
-            new SequenceEvaluator().Register(new ClipTrackEvaluator(binder)).Evaluate(controller.Current, viewState.Playhead);
-            var active = binder.ActiveClips.Length > 0 ? binder.ActiveClips.ToString() : "(none)";
+            var sequence = controller.Current;
+            var active = player.Evaluator.ActiveClipIds
+                .Select(id => sequence.TryFindItem(id, out _, out Clip clip) ? clip.Name : id)
+                .ToArray();
+            var activeText = active.Length > 0 ? string.Join(", ", active) : "(none)";
             var loop = viewState.LoopEnabled ? "on" : "off";
-            statusLabel.text = $"Active: {active}  Last marker: {lastMarker}  Selected: {viewState.SelectedIds.Count}  Loop: {loop}";
+            statusLabel.text = $"Active: {activeText}  Last marker: {lastMarker}  Selected: {viewState.SelectedIds.Count}  Loop: {loop}";
         }
     }
 }
