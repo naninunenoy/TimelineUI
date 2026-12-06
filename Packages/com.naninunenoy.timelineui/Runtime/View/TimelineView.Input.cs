@@ -309,29 +309,29 @@ namespace TimelineUI.View
             evt.StopPropagation();
         }
 
-        // ---- Wheel: vertical scroll, Shift for time scroll, Ctrl/Cmd for zoom ----
+        // ---- Wheel: zoom, Shift (or a horizontal swipe) for time scroll, Ctrl/Cmd for vertical scroll ----
 
         void OnWheel(WheelEvent evt)
         {
             var delta = evt.delta;
             var axis = ViewState.Axis;
-            if (evt.actionKey)
+            if (evt.shiftKey || Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
             {
-                // Zoom around the time under the pointer.
+                var amount = (Mathf.Abs(delta.x) > 0 ? delta.x : delta.y) * WheelScrollPixels;
+                ViewState.ScrollTime += axis.PixelsToDuration(amount);
+            }
+            else if (evt.actionKey)
+            {
+                ViewState.ScrollY = Mathf.Clamp(ViewState.ScrollY + delta.y * WheelScrollPixels, 0, MaxScrollY);
+            }
+            else if (delta.y != 0)
+            {
+                // Zoom around the time under the pointer: wheel up zooms in.
                 var x = body.WorldToLocal(evt.mousePosition).x - HeaderWidth;
                 var anchor = axis.PixelToTime(x);
                 var pixelsPerSecond = ViewState.PixelsPerSecond * (delta.y > 0 ? 1 / ZoomStep : ZoomStep);
                 pixelsPerSecond = Math.Max(TimelineViewState.MinPixelsPerSecond, Math.Min(TimelineViewState.MaxPixelsPerSecond, pixelsPerSecond));
                 ViewState.SetAxis(pixelsPerSecond, anchor - TimeConversion.FromSeconds(x / pixelsPerSecond));
-            }
-            else if (evt.shiftKey || Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
-            {
-                var amount = (Mathf.Abs(delta.x) > 0 ? delta.x : delta.y) * WheelScrollPixels;
-                ViewState.ScrollTime += axis.PixelsToDuration(amount);
-            }
-            else
-            {
-                ViewState.ScrollY = Mathf.Clamp(ViewState.ScrollY + delta.y * WheelScrollPixels, 0, MaxScrollY);
             }
             evt.StopPropagation();
         }

@@ -21,7 +21,7 @@ namespace TimelineUI.Sandbox
         const string Help =
             "Drag: move   Click/Shift/Ctrl: select   Drag empty: rubber band   Double-click lane: add   Del: delete   " +
             "Ctrl+C/X/V: copy/cut/paste at playhead   Ctrl+Z/Y: undo/redo   Space: play   ←/→: frame   " +
-            "I/O/L: loop in/out/toggle   Shift+drag ruler: loop   Wheel: scroll   Shift+wheel: time   Ctrl+wheel: zoom";
+            "I/O/L: loop in/out/toggle   Shift+drag ruler: loop   Wheel: zoom   Shift+wheel: time   Ctrl+wheel: scroll";
 
         [Tooltip("The object the tracks are bound to. In Play Mode a cube is created when empty.")]
         [SerializeField] GameObject target;
